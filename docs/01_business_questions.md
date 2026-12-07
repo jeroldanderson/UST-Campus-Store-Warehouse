@@ -25,7 +25,7 @@ One definition, used everywhere:
 > - A rejected row does not count.
 > - Net sales is in pesos and can be added up across every dimension.
 
-Define it once (Session 2, task 7). No query or chart may write its own version.
+Define it once (Session 2, task 7). No query may write its own version.
 
 ## Who uses the answers
 

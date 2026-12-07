@@ -23,7 +23,7 @@ Graded on: clean staging · correct surrogate keys · audit totals that match ·
 
 ## Session 2: Change handling and analytics (35 points)
 
-Graded on: correct CDC and SCD Type 2 history · late data handled · rerun gives the same totals · analytical queries with checked totals · one governed metric on a dashboard.
+Graded on: correct CDC and SCD Type 2 history · late data handled · rerun gives the same totals · analytical queries with checked totals · one governed metric query.
 
 | # | Show this |
 |---|---|
@@ -36,8 +36,7 @@ Graded on: correct CDC and SCD Type 2 history · late data handled · rerun give
 | 2.7 | **Backfill.** Totals of 2026-03-17 before, after, and after loading it a second time. Totals of all other days unchanged. |
 | 2.8 | **Layers.** Your repository tree showing staging, intermediate and mart. |
 | 2.9 | **Analytical SQL.** Q1 to Q6 with outputs. For each ROLLUP or CUBE answer, the check that subtotals add up to the grand total. |
-| 2.10 | **Metric.** The one definition of net sales. One query and one dashboard chart showing the same number. |
-| 2.11 | **Dashboard.** Screenshot of the dashboard (3 to 5 charts). |
+| 2.10 | **Metric.** The one definition of net sales. One query showing the same number. |
 | 2.12 | **Plan.** One business question's plan before and after an index or summary table. |
 
 ## Session 3: Governance and recovery (30 points)

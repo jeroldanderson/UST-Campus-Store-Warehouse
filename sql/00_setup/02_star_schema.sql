@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS mart.fct_sales (
     line_amount         numeric(12,2) NOT NULL,   -- quantity * unit_price - discount_amount
     sold_at             timestamp NOT NULL,
     source_updated_at   timestamp NOT NULL,
+    order_channel       text,
     loaded_at           timestamptz NOT NULL DEFAULT now(),
     UNIQUE (receipt_no, line_no)
 );

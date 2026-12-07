@@ -45,3 +45,17 @@ Add your own records below this one (ADR-002, ADR-003, …), one short paragraph
 - Where the new source column goes in the star schema.
 - Which rule you use when two source rows disagree about the same student, course or receipt line.
 - Every change you made to the given tables.
+
+## ADR-002: Plain SQL and change-log deletion
+
+The group uses plain PostgreSQL SQL because it keeps the source, staging, intermediate, and mart
+layers visible and reproducible for the course. Change-log `D` events remove the matching
+`(receipt_no, line_no)` fact and are retained in `audit.deleted_sales` as tombstones. Tombstones prevent
+base-source reruns or re-extractions from restoring deleted rows.
+
+## ADR-003: POS order-channel column
+
+The upgraded `order_channel` source column is added to `stg.stg_sales`,
+`int.int_sales_clean`, and `mart.fct_sales`. It is a fact-line attribute, not a dimension, because it
+describes how the individual receipt line was ordered. Rows loaded before the POS upgrade keep
+`order_channel = NULL`; no value is guessed.
