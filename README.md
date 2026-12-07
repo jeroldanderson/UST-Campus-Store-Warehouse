@@ -18,12 +18,12 @@ There is **no pre-made mart**. You get the design and the raw data. Your group b
 | The architecture decision record (ADR) | `docs/03_ADR-001_architecture.md` |
 | The raw source files | `source/` (SQL files for `psql`, and the same data as CSV in `source/csv/`) |
 | What each source column means and what counts as valid | `docs/04_source_data_dictionary.md` |
-| The repository skeleton | `sql/`, `dashboard/`, `evidence/` — files with the task and a `TODO` |
+| The repository skeleton | `sql/`, `evidence/` — files with the task and a `TODO` |
 | What to put in your PDF | `docs/05_evidence_checklist.md` |
 | Templates | `docs/06_lineage_template.md`, `docs/07_runbook_template.md` |
 
 Everything marked `TODO` is your work: staging, cleaning rules, loads, tests, CDC, history, queries,
-the metric, the dashboard, security, the recovery drill and the runbook.
+the metric, security, the recovery drill and the runbook.
 
 ## Set up (10 minutes)
 
@@ -85,7 +85,7 @@ Data Architect also covers the Data Steward. Everyone must be able to explain ev
 | 4 | Rerun and backfill: totals do not change | `sql/05_cdc/05_…` | ETL Engineer, Data Steward |
 | 5 | Layered model: staging, intermediate, mart | the folder layout of `sql/` | Data Architect |
 | 6 | Analytical SQL: ROLLUP or CUBE and window functions, with checked totals | `sql/06_analytics/` | Query Analyst |
-| 7 | One governed metric, "net sales", and a small dashboard | `sql/03_marts/04_…`, `dashboard/` | Query Analyst |
+| 7 | One governed metric, "net sales" | `sql/03_marts/04_…` | Query Analyst |
 
 The Performance Tuner shows `EXPLAIN (ANALYZE, BUFFERS)` for the fact load lookup (Session 1) and for
 one business question before and after an index or summary table (Session 2), read the way you read
@@ -115,3 +115,64 @@ One member submits for the group:
 2. One PDF named `GroupName_CampusStore.pdf` with the evidence for each session. Follow `docs/05_evidence_checklist.md`.
 
 Your README must let someone run the whole thing on a fresh laptop: the commands, in order.
+
+## Fresh-laptop Session 1 and Session 2 run
+
+Run the source and warehouse setup once, then run Session 1 scripts in this order:
+
+```bash
+createdb campus_store
+psql -d campus_store -f source/01_campus_store_source.sql
+psql -d campus_store -f sql/00_setup/01_schemas.sql
+psql -d campus_store -f sql/00_setup/02_star_schema.sql
+psql -d campus_store -f sql/01_staging/01_stage_source.sql
+psql -d campus_store -f sql/02_intermediate/01_clean_sales.sql
+psql -d campus_store -f sql/02_intermediate/02_clean_dimensions.sql
+psql -d campus_store -f sql/02_intermediate/03_clean_enrollment.sql
+psql -d campus_store -f sql/03_marts/01_load_dimensions.sql
+psql -d campus_store -f sql/03_marts/03_shared_dimensions.sql
+psql -d campus_store -f sql/03_marts/02_load_fct_sales.sql
+psql -d campus_store -f sql/04_tests/01_data_quality_tests.sql
+psql -d campus_store -f sql/04_tests/02_audit_totals.sql
+psql -d campus_store -f sql/04_tests/03_freshness_alert.sql
+```
+
+Run Session 2 in source-file order:
+
+```bash
+# Watermark CDC
+psql -d campus_store -f source/02_source_changes_to_may07.sql
+psql -d campus_store -f sql/01_staging/01_stage_source.sql
+psql -d campus_store -f sql/02_intermediate/01_clean_sales.sql
+psql -d campus_store -f sql/05_cdc/01_watermark_load.sql
+
+# Change-log CDC
+psql -d campus_store -f source/03_change_log_may08_to_14.sql
+psql -d campus_store -f sql/05_cdc/02_change_log_load.sql
+
+# Product price SCD Type 2
+psql -d campus_store -f source/04_price_change_may15.sql
+psql -d campus_store -f sql/05_cdc/03_scd2_product_price.sql
+psql -d campus_store -f sql/01_staging/01_stage_source.sql
+psql -d campus_store -f sql/02_intermediate/01_clean_sales.sql
+psql -d campus_store -f sql/05_cdc/01_watermark_load.sql
+
+# Late sales and the order_channel column
+psql -d campus_store -f source/05_late_sales_and_new_column_may19.sql
+psql -d campus_store -f sql/01_staging/01_stage_source.sql
+psql -d campus_store -f sql/02_intermediate/01_clean_sales.sql
+psql -d campus_store -f sql/03_marts/02_load_fct_sales.sql
+psql -d campus_store -f sql/05_cdc/04_late_data_and_new_column.sql
+
+# Re-extraction and backfill
+psql -d campus_store -f source/06_reextract_2026-03-17.sql
+psql -d campus_store -f sql/05_cdc/05_rerun_and_backfill.sql
+psql -d campus_store -f sql/05_cdc/05_rerun_and_backfill.sql
+
+# Governed metric and analytics
+psql -d campus_store -f sql/03_marts/04_metric_net_sales.sql
+psql -d campus_store -f sql/06_analytics/business_questions.sql
+```
+
+The change-log script is safe to run twice. Deleted keys remain tombstones and are not restored by
+the backfill or rerun script.

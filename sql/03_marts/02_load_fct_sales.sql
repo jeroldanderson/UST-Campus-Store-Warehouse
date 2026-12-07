@@ -36,7 +36,7 @@ $$;
 INSERT INTO mart.fct_sales (
     receipt_no, line_no, date_key, term_key, branch_key, product_key, customer_key,
     txn_type, payment_method, quantity, unit_price, discount_amount, line_amount,
-    sold_at, source_updated_at
+    sold_at, source_updated_at, order_channel
 )
 SELECT s.receipt_no,
        s.line_no,
@@ -52,7 +52,8 @@ SELECT s.receipt_no,
        s.discount_amount,
        s.line_amount,
        s.sold_at,
-       s.source_updated_at
+       s.source_updated_at,
+       s.order_channel
 FROM int.int_sales_clean s
 JOIN shared.dim_date d ON d.full_date = s.sold_at::date
 JOIN mart.dim_branch b ON b.branch_code = s.branch_code
@@ -67,6 +68,12 @@ JOIN LATERAL (
 ) p ON true
 LEFT JOIN mart.dim_customer c
   ON c.customer_id = s.customer_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM audit.deleted_sales d
+    WHERE d.receipt_no = s.receipt_no
+      AND d.line_no = s.line_no
+)
 ON CONFLICT (receipt_no, line_no) DO UPDATE
 SET date_key = EXCLUDED.date_key,
     term_key = EXCLUDED.term_key,
@@ -80,7 +87,8 @@ SET date_key = EXCLUDED.date_key,
     discount_amount = EXCLUDED.discount_amount,
     line_amount = EXCLUDED.line_amount,
     sold_at = EXCLUDED.sold_at,
-    source_updated_at = EXCLUDED.source_updated_at;
+    source_updated_at = EXCLUDED.source_updated_at,
+    order_channel = EXCLUDED.order_channel;
 
 COMMIT;
 

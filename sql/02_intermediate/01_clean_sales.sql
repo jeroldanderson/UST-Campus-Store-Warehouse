@@ -31,9 +31,12 @@ CREATE TABLE IF NOT EXISTS int.int_sales_clean (
     line_amount numeric(12,2) NOT NULL,
     payment_method text NOT NULL,
     source_updated_at timestamp NOT NULL,
+    order_channel text,
     source_row jsonb NOT NULL,
     PRIMARY KEY (receipt_no, line_no)
 );
+
+ALTER TABLE int.int_sales_clean ADD COLUMN IF NOT EXISTS order_channel text;
 
 CREATE TABLE IF NOT EXISTS rej.rejected_rows (
     reject_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -223,12 +226,14 @@ WHERE reject_reason <> '';
 INSERT INTO int.int_sales_clean (
     receipt_no, line_no, sold_at, branch_code, product_code, customer_id,
     txn_type, quantity, unit_price, discount_amount, line_amount,
-    payment_method, source_updated_at, source_row
+    payment_method, source_updated_at, order_channel, source_row
 )
 SELECT clean_receipt_no, clean_line_no, clean_sold_at, clean_branch_code,
        clean_product_code, clean_customer_id, clean_txn_type, clean_quantity,
        clean_unit_price, clean_discount, clean_line_amount, clean_payment_method,
-       clean_updated_at, source_row
+       clean_updated_at,
+       NULLIF(btrim(source_row ->> 'order_channel'), ''),
+       source_row
 FROM sales_validated
 WHERE reject_reason = '';
 
