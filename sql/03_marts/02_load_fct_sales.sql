@@ -4,6 +4,17 @@
 
 BEGIN;
 
+-- The load skips sales that the change log deleted (Session 2). The table is created here too, with
+-- the same definition as in sql/05_cdc/02_change_log_load.sql, so this Session 1 file also runs on a
+-- fresh database where Session 2 has not run yet.
+CREATE TABLE IF NOT EXISTS audit.deleted_sales (
+    receipt_no text NOT NULL,
+    line_no integer NOT NULL,
+    deleted_lsn bigint NOT NULL,
+    deleted_at timestamp,
+    PRIMARY KEY (receipt_no, line_no)
+);
+
 DO $$
 BEGIN
     IF EXISTS (
