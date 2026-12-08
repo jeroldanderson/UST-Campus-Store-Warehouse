@@ -59,3 +59,21 @@ The upgraded `order_channel` source column is added to `stg.stg_sales`,
 `int.int_sales_clean`, and `mart.fct_sales`. It is a fact-line attribute, not a dimension, because it
 describes how the individual receipt line was ordered. Rows loaded before the POS upgrade keep
 `order_channel = NULL`; no value is guessed.
+
+## ADR-004: Summary table for Q1
+
+Q1 adds up every fact row, so an index cannot help it. `mart.mv_daily_branch_net_sales` is a materialized
+view with one row per branch per day (and its term), built from the governed metric `mart.v_net_sales`, so
+net sales is still defined in one place. Q1 read from it touches about 20 pages instead of about 340
+(evidence 2.12). The cost: it must be refreshed after every load (runbook section 2), and row-level security
+does not apply to a materialized view, so it is never granted to branch managers.
+
+## ADR-005: Branch manager security
+
+Row-level security is on `mart.fct_sales`, with one policy for the group role `cs_branch_manager`. The table
+`security.branch_manager_access` says which branch each manager role runs, so a new manager is one role and
+one row, not a new policy. `mart.v_net_sales` runs with the reader's rights (`security_invoker = true`) so the
+policy also holds through the metric. Managers are not granted `mart.dim_customer`, so customer ids stay
+hidden. The changes to the given tables: none; the new objects are the `security` schema, its table, the
+roles, the policy and the summary table.
+
