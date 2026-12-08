@@ -6,7 +6,7 @@
 -- For every ROLLUP / CUBE answer, add a check that the subtotals add up to the grand total.
 --
 -- Performance Tuner: EXPLAIN (ANALYZE, BUFFERS) for one of these queries, before and after
--- one index or summary table. Say what changed in the plan.
+-- one index or summary table. Done for Q1 in sql/06_analytics/02_q1_summary_table_plan.sql.
 
 \set ON_ERROR_STOP on
 
@@ -251,11 +251,5 @@ CREATE INDEX IF NOT EXISTS idx_fct_sales_branch_date
 CREATE INDEX IF NOT EXISTS idx_fct_sales_term_product
     ON mart.fct_sales (term_key, product_key);
 
-\echo 'Q1 performance plan'
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT b.branch_type, b.branch_code, t.term_code, sum(n.net_sales)
-FROM mart.v_net_sales n
-JOIN mart.dim_branch b USING (branch_key)
-JOIN shared.dim_term t USING (term_key)
-JOIN mart.fct_sales f USING (sales_key)
-GROUP BY ROLLUP (b.branch_type, b.branch_code, t.term_code);
+-- Evidence 2.12 (Q1 plan before and after a summary table) is in
+-- sql/06_analytics/02_q1_summary_table_plan.sql, by the Performance Tuner.

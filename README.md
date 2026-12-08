@@ -176,3 +176,33 @@ psql -d campus_store -f sql/06_analytics/business_questions.sql
 
 The change-log script is safe to run twice. Deleted keys remain tombstones and are not restored by
 the backfill or rerun script.
+
+## Session 3 run
+
+Run these after Session 2, in this order. Run the plan file three times and read the third run.
+
+```bash
+# 2.12: Q1 before and after the summary table (Performance Tuner)
+psql -d campus_store -f sql/06_analytics/02_q1_summary_table_plan.sql
+
+# 3.1: branch manager row-level security (Data Steward)
+psql -d campus_store -f sql/07_security/01_row_level_security.sql
+
+# 3.3: backup and recovery drill on a copy (Performance Tuner); full steps in sql/08_ops/backup_and_restore.md
+psql -d campus_store -f sql/08_ops/restore_checklist.sql
+bash sql/08_ops/backup.sh campus_store ../backups
+```
+
+`01_row_level_security.sql` creates the roles `cs_branch_manager`, `cs_mgr_bks_main` and `cs_mgr_cnt_tyk`.
+Roles belong to the whole PostgreSQL server, so they stay after `dropdb campus_store`. To remove them:
+`DROP ROLE cs_mgr_bks_main, cs_mgr_cnt_tyk, cs_branch_manager;` (after the databases that use them are dropped).
+
+After any later load, refresh the summary table:
+`psql -d campus_store -c "REFRESH MATERIALIZED VIEW mart.mv_daily_branch_net_sales;"`
+
+The lineage is in `docs/06_lineage_template.md`, the runbook in `docs/07_runbook_template.md`, and the
+5-minute demo plan in `docs/08_demo_plan.md`.
+
+On macOS with a `~/.pgpass` file, add `-w -U postgres -h localhost` to each `psql`, `createdb` and
+`dropdb` command, or run `export PGUSER=postgres PGHOST=localhost` once.
+

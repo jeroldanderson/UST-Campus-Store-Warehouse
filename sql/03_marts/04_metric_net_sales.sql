@@ -7,7 +7,10 @@
 
 CREATE SCHEMA IF NOT EXISTS mart;
 
-CREATE OR REPLACE VIEW mart.v_net_sales AS
+-- security_invoker = true: the view runs with the rights of whoever reads it, so the branch manager
+-- policy on mart.fct_sales (sql/07_security/01_row_level_security.sql) also applies through this view.
+-- Without it, the view would run with its owner's rights and show every branch.
+CREATE OR REPLACE VIEW mart.v_net_sales WITH (security_invoker = true) AS
 SELECT
     sales_key,
     receipt_no,
