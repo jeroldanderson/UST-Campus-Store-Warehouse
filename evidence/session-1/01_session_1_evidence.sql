@@ -97,10 +97,22 @@ LIMIT 20;
 
 \echo '1.7 Data-quality test results'
 SELECT test_name, failed_rows, passed, tested_at
-FROM audit.dq_test_runs
+FROM (
+    SELECT DISTINCT ON (test_name) test_name, failed_rows, passed, tested_at
+    FROM audit.dq_test_runs
+    WHERE batch_name = 'session_1_initial'
+    ORDER BY test_name, test_run_id DESC
+) latest_tests
+UNION ALL
+-- Freshness test: stale branch feeds from sql/04_tests/03_freshness_alert.sql
+SELECT 'freshness_branch_feed_within_2_days',
+       count(DISTINCT branch_code),
+       count(*) = 0,
+       coalesce(max(checked_at), now())
+FROM audit.freshness_alerts
 WHERE batch_name = 'session_1_initial'
-ORDER BY test_run_id DESC
-LIMIT 5;
+  AND load_date = DATE '2026-05-01'
+ORDER BY test_name;
 
 \echo '1.8 Reject reasons and sample rows'
 SELECT reason, count(*) AS rejected_rows
