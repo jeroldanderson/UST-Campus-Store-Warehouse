@@ -4,6 +4,16 @@ One PDF, three parts, in this order. For each item show the query (or command) a
 screenshot or pasted text, then one or two sentences on what it proves. Write the name and role of
 the member who did it. Page 1: group name, members and roles, and the link to your repository.
 
+Run evidence queries as the PostgreSQL database user `postgres` from the repository root:
+
+```text
+psql -U postgres -d campus_store -f evidence/session-1/01_session_1_evidence.sql
+psql -U postgres -d campus_store -f evidence/session-2/01_session_2_evidence.sql
+```
+
+To load the warehouse sessions on a fresh database, use `sql/run_session_1.sql`,
+`sql/run_session_2.sql`, and `sql/run_session_3.sql` in that order. See the README for setup details.
+
 ## Session 1: Initial load and data quality (35 points)
 
 Graded on: clean staging · correct surrogate keys · audit totals that match · shared tables built · tests and reject table working.
