@@ -39,13 +39,29 @@ CREATE TABLE IF NOT EXISTS audit.rerun_backfill_runs (
 
 ALTER TABLE audit.rerun_backfill_runs
     ADD COLUMN IF NOT EXISTS fact_rows_before bigint,
-    ADD COLUMN IF NOT EXISTS fact_net_sales_before numeric(14,2);
+    ADD COLUMN IF NOT EXISTS fact_net_sales_before numeric(14,2),
+    ADD COLUMN IF NOT EXISTS day_20260317_rows_before bigint,
+    ADD COLUMN IF NOT EXISTS day_20260317_net_sales_before numeric(14,2),
+    ADD COLUMN IF NOT EXISTS other_day_rows_before bigint,
+    ADD COLUMN IF NOT EXISTS other_day_net_sales_before numeric(14,2),
+    ADD COLUMN IF NOT EXISTS other_day_rows_after bigint,
+    ADD COLUMN IF NOT EXISTS other_day_net_sales_after numeric(14,2);
 
 CREATE TEMP TABLE rerun_before ON COMMIT DROP AS
 SELECT count(*) AS fact_rows,
        coalesce(sum(CASE WHEN txn_type='SALE' THEN line_amount
                          WHEN txn_type='REFUND' THEN -line_amount
-                         ELSE 0 END), 0) AS net_sales
+                         ELSE 0 END), 0) AS net_sales,
+       count(*) FILTER (WHERE sold_at::date = DATE '2026-03-17') AS day_rows,
+       coalesce(sum(CASE WHEN txn_type='SALE' THEN line_amount
+                         WHEN txn_type='REFUND' THEN -line_amount
+                         ELSE 0 END)
+                FILTER (WHERE sold_at::date = DATE '2026-03-17'), 0) AS day_net_sales,
+       count(*) FILTER (WHERE sold_at::date <> DATE '2026-03-17') AS other_day_rows,
+       coalesce(sum(CASE WHEN txn_type='SALE' THEN line_amount
+                         WHEN txn_type='REFUND' THEN -line_amount
+                         ELSE 0 END)
+                FILTER (WHERE sold_at::date <> DATE '2026-03-17'), 0) AS other_day_net_sales
 FROM mart.fct_sales;
 
 CREATE TEMP TABLE backfill_winners ON COMMIT DROP AS
@@ -141,7 +157,10 @@ FROM mart.fct_sales;
 INSERT INTO audit.rerun_backfill_runs (
     run_type, fact_row_count, fact_net_sales,
     day_20260317_rows, day_20260317_net_sales,
-    deleted_rows_remaining, fact_rows_before, fact_net_sales_before
+    deleted_rows_remaining, fact_rows_before, fact_net_sales_before,
+    day_20260317_rows_before, day_20260317_net_sales_before,
+    other_day_rows_before, other_day_net_sales_before,
+    other_day_rows_after, other_day_net_sales_after
 )
 SELECT 'rerun_backfill',
        (SELECT fact_rows FROM rerun_after),
@@ -156,7 +175,17 @@ SELECT 'rerun_backfill',
         JOIN mart.fct_sales f
           ON f.receipt_no=d.receipt_no AND f.line_no=d.line_no),
        (SELECT fact_rows FROM rerun_before),
-       (SELECT net_sales FROM rerun_before)
+       (SELECT net_sales FROM rerun_before),
+       (SELECT day_rows FROM rerun_before),
+       (SELECT day_net_sales FROM rerun_before),
+       (SELECT other_day_rows FROM rerun_before),
+       (SELECT other_day_net_sales FROM rerun_before),
+       count(*) FILTER (WHERE sold_at::date <> DATE '2026-03-17'),
+       coalesce(sum(CASE WHEN sold_at::date <> DATE '2026-03-17'
+                         AND txn_type='SALE' THEN line_amount
+                         WHEN sold_at::date <> DATE '2026-03-17'
+                         AND txn_type='REFUND' THEN -line_amount
+                         ELSE 0 END), 0)
 FROM mart.fct_sales;
 
 COMMIT;
