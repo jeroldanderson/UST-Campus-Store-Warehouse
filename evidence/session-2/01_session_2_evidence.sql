@@ -115,6 +115,16 @@ SELECT d.receipt_no, d.line_no, d.deleted_lsn,
 FROM audit.deleted_sales d
 ORDER BY d.deleted_lsn, d.receipt_no, d.line_no;
 
+\echo '2.2 Change-log updates are present in the final fact table'
+SELECT receipt_no, line_no, quantity, unit_price, line_amount,
+       source_updated_at
+FROM mart.fct_sales
+WHERE (receipt_no, line_no) IN (
+    ('CNT-CARP-20260506-0007', 2),
+    ('CNT-TYK-20260506-0005', 1)
+)
+ORDER BY receipt_no;
+
 \echo '2.3 SCD Type 2 versions and sales mapped before/after the effective change'
 SELECT p.product_code, p.product_name, p.unit_price,
        c.old_price, c.new_price, c.effective_at,

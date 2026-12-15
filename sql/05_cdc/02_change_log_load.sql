@@ -79,6 +79,25 @@ FROM latest_per_key
 WHERE key_rank = 1
 ORDER BY lsn;
 
+-- Reconcile the latest change-log state for every key on every run. This
+-- prevents a later fact-table rebuild or rerun from restoring stale source
+-- values while leaving the change-log LSN/control unchanged.
+CREATE TEMP TABLE reconciled_change_events ON COMMIT DROP AS
+WITH latest_per_key AS (
+    SELECT *,
+           row_number() OVER (
+               PARTITION BY receipt_no, line_no
+               ORDER BY lsn DESC
+           ) AS key_rank
+    FROM change_events
+)
+SELECT lsn, op, committed_at, receipt_no, line_no,
+       sold_at, branch_code, product_code, customer_id, txn_type,
+       quantity, unit_price, discount, line_total, payment_method
+FROM latest_per_key
+WHERE key_rank = 1
+ORDER BY lsn;
+
 CREATE TEMP TABLE change_event_stats ON COMMIT DROP AS
 SELECT
     (SELECT count(*)
@@ -113,7 +132,7 @@ SELECT e.receipt_no,
        e.sold_at::timestamp,
        e.committed_at,
        NULL
-FROM new_change_events e
+FROM reconciled_change_events e
 JOIN shared.dim_date d ON d.full_date = e.sold_at::timestamp::date
 JOIN mart.dim_branch b ON b.branch_code = upper(btrim(e.branch_code))
 JOIN LATERAL (
@@ -150,7 +169,7 @@ INSERT INTO audit.deleted_sales (
     receipt_no, line_no, deleted_lsn, deleted_at
 )
 SELECT receipt_no, line_no, lsn, committed_at
-FROM new_change_events
+FROM reconciled_change_events
 WHERE op = 'D'
 ON CONFLICT (receipt_no, line_no) DO UPDATE
 SET deleted_lsn = GREATEST(audit.deleted_sales.deleted_lsn, EXCLUDED.deleted_lsn),
