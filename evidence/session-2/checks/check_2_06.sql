@@ -28,9 +28,7 @@ FROM mart.fct_sales;
 \i sql/05_cdc/05_rerun_and_backfill.sql
 
 \echo ''
-\echo '##### NOT NEEDED FOR PDF: end of rerun output #####'
 \echo ''
-\echo '=================== START HERE: screenshot for PDF (2.6) ==================='
 WITH whole_load_evidence_after AS (
     SELECT count(*) AS fact_rows,
            coalesce(sum(CASE WHEN txn_type = 'SALE' THEN line_amount
@@ -46,5 +44,4 @@ SELECT b.fact_rows AS rows_before, a.fact_rows AS rows_after,
         JOIN mart.fct_sales f USING (receipt_no, line_no)) AS deleted_rows_still_present
 FROM whole_load_evidence_before b
 CROSS JOIN whole_load_evidence_after a;
-\echo '=================== END HERE: screenshot for PDF (2.6) ====================='
 \echo '(Show rerun_totals_match = t and deleted_rows_still_present = 0)'
